@@ -43,7 +43,7 @@ def _reserve_ports(count: int) -> list[int]:
 
 
 def build_xray_config(nodes: list[ImportedNode], ports: list[int]) -> dict[str, Any]:
-    if len(nodes) != len(ports) or not nodes or len(nodes) > 256:
+    if len(nodes) != len(ports) or not nodes or len(nodes) > 600:
         raise XrayRuntimeError("XRAY_CONFIG_INVALID")
     inbounds: list[dict[str, Any]] = []
     outbounds: list[dict[str, Any]] = [

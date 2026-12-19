@@ -8,40 +8,41 @@
   <em>Self-hosted Telegram Multi-Account Operations, Dedicated Xray Routing &amp; TeleBox Panel</em>
 </p>
 
-<p align="center"><a href="#whats-new">🆕 v2.6.0</a> · <a href="#features">✨ Features</a> · <a href="#quick-start">🚀 Quick start</a> · <a href="#midnight-report">📨 Daily report</a> · <a href="#bot-web">🤖 Open Web</a> · <a href="#guides">📚 Guides</a> · <a href="#reference">🧰 Reference</a></p>
+<p align="center"><a href="#whats-new">🆕 v2.7.0</a> · <a href="#features">✨ Features</a> · <a href="#quick-start">🚀 Quick start</a> · <a href="#midnight-report">📨 Daily report</a> · <a href="#bot-web">🤖 Open Web</a> · <a href="#guides">📚 Guides</a> · <a href="#reference">🧰 Reference</a></p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white" alt="Docker Compose">
   <img src="https://img.shields.io/badge/Python-3.10--3.13-3776AB?logo=python&logoColor=white" alt="Python">
   <img src="https://img.shields.io/badge/Vue-3%20%2B%20FastAPI-42B883?logo=vuedotjs&logoColor=white" alt="Vue 3 and FastAPI">
-  <img src="https://img.shields.io/badge/Release-v2.6.0-16a34a" alt="Release v2.6.0">
+  <img src="https://img.shields.io/badge/Release-v2.7.0-16a34a" alt="Release v2.7.0">
   <img src="https://img.shields.io/badge/License-BSD--3--Clause-0f766e" alt="License">
 </p>
 
 ---
 
-**TG Manage** is a lightweight self-hosted web panel built with FastAPI and Vue 3 for managing multiple Telegram accounts, dedicated Xray proxy routes, an on-demand Chat Center (with built-in 777000 verification inbox), per-account TeleBox runtimes, and encrypted login backups.
+**TG Manage** is a lightweight self-hosted web panel built with FastAPI and Vue 3 for managing multiple Telegram accounts, flexible direct/Xray proxy routes, an on-demand Chat Center (with built-in 777000 verification inbox), per-account TeleBox runtimes, and encrypted login backups.
 
 <a id="whats-new"></a>
-## 🆕 What's new in v2.6.0
+## 🆕 What's new in v2.7.0
 
-1. **Showcase Account Card UI & Customizable Cover Height**:
-   - **Card-first account layout**: Redesigned account cards with 20 cycling multi-stop gradient headers, larger centered avatars straddling the divider, account names above and remarks below the line, streamlined IP location & route source rows, and direct **Start/Stop TeleBox** and **Check Status** footer buttons (including inline 2FA prompt support).
-   - **Theme & Dashboard Cover Control**: Added customizable **dashboard cover height** slider (`120px–420px`) alongside custom accent presets, image upload/focal positioning, and light/dark contrast refinement.
-   - **Dedicated Sidebar Chat Center**: Consolidated Chat Center navigation in the sidebar with searchable account switching and instant 777000 official login-code extraction even when full chat is disabled.
-2. **Full-Repository Security Hardening & Logic Fixes**:
-   - **Auth, SSRF & Boundary Protection**: Blocked short-lived Telegram WebApp tokens from modifying admin password, username, or 2FA settings; added timing-safe bcrypt verification on unknown usernames; enforced bcrypt 72-byte UTF-8 password limits; blocked NAT64 / IPv4-mapped / internal host SSRF vectors in subscription node imports; disabled credentials with wildcard CORS; tightened TOTP replay window cleanup & rate-limiter expiration memory bounds; and guarded Docker entrypoint & TeleBox worker writes against symlink/partial-config hazards.
-   - **Concurrency & UI Reliability**: Added thread-safe locking around `accounts.json` mutations and fixed rename conflict ordering plus avatar/marker migration; corrected naive local timestamp handling in Chat Center; fixed multi-layer `Modal` Escape stack, `AddAccountModal` async session races, `useToast` pause/resume remaining-time calculation, and `encodeURIComponent` account paths.
-3. **Dead Code & Dependency Cleanup**:
-   - Removed legacy task schemas, unused Pydantic v2 compatibility shims, orphaned Vue components (`DatePicker`, `MultiSelect`, `SettingsFieldHint`), unused CSS rules/locale keys, and unused dependencies from [pyproject.toml](pyproject.toml).
+1. **Relaxed Subscription Import & Broader Protocol Support**:
+   - **Flexible subscription URLs**: Supports both `http://` and `https://`, custom ports (`1–65535`), URL Basic Auth, local/LAN/Docker internal endpoints (e.g. `http://127.0.0.1:25500/sub`), `gzip`/`deflate` responses, and automatic self-signed TLS fallback; raised document limits to `4 MiB` / `256` nodes per source (`600` total Xray nodes).
+   - **Expanded node & cipher compatibility**: Enables **VLESS Encryption**, Shadowsocks `chacha20-ietf-poly1305` / `xchacha20-*` / `none` / `plain`, legacy VMess `aid`, full Clash YAML configs (with default Trojan TLS), `allowInsecure` / `skip-cert-verify`, and `xhttp`/`httpupgrade`/`h2` transports; adds native **Hysteria2** (`hy2://` / `hysteria2://`), **HTTP / HTTPS**, **SOCKS5 / SOCKS4**, and `tg://socks` proxy links.
+2. **Direct Proxy Pool & One-Click Global Direct Mode**:
+   - **Manual Proxies / Nodes box**: Paste HTTP/HTTPS/SOCKS5/SOCKS4 proxies, shorthand entries (`host:port`, `host:port:user:pass`, `user:pass@host:port`), node URIs, Clash YAML, or Base64 directly in Settings without hosting a subscription.
+   - **Shared manual proxy toggle** (enabled by default): Share a single local proxy such as `http://127.0.0.1:7890` or `socks5://127.0.0.1:1080` across all accounts (HTTP/HTTPS proxies are exposed locally as SOCKS5 via Xray so both Pyrogram and TeleBox work seamlessly).
+   - **Global Direct Mode**: One-click direct routing switch for VPS or transparent-proxy environments, lifting the initial subscription gate immediately.
+3. **Per-Account Route Overrides & Clearer Diagnostics**:
+   - **Per-account routing**: Choose **Follow Global**, **Force Direct**, or **Custom Proxy** per account in the Edit Account modal with credential-masked previews, fail-closed protection (`CUSTOM_PROXY_UNAVAILABLE` instead of silently leaking direct IP), and immunity from midnight auto-rotation.
+   - **Visibility**: Added dedicated **Manual** and **Custom** route badges on account cards, manual pool counts in the midnight report, and localized subscription/proxy error messages in Settings.
 
-See the **[v2.6.0 release notes](docs/releases/v2.6.0.md)** and [CHANGELOG.md](CHANGELOG.md). Previous routing and daily-report behavior are covered in [v2.5.1](docs/releases/v2.5.1.md) and [v2.5.0](docs/releases/v2.5.0.md).
+See the **[v2.7.0 release notes](docs/releases/v2.7.0.md)** and [CHANGELOG.md](CHANGELOG.md). Previous releases are covered in [v2.6.0](docs/releases/v2.6.0.md), [v2.5.1](docs/releases/v2.5.1.md), and [v2.5.0](docs/releases/v2.5.0.md).
 
 <a id="features"></a>
 ## ✨ Features
 
 - **Showcase Account Cards & Encrypted Backups**: Phone/code and QR login, encrypted `.tglogin` export/import, cached avatars, active device inspection and termination.
-- **Exclusive Primary & Fallback Xray Routing**: Import primary and fallback subscriptions with one dedicated local SOCKS5 port per account; two failures switch to fallback, two healthy probes recover primary, and excess accounts fall back cleanly to direct routing.
+- **Flexible Direct/Xray Proxy Routing**: Combine manual HTTP/HTTPS/SOCKS4/SOCKS5 proxies (with multi-account sharing), one-click direct mode, per-account route overrides, and primary/fallback subscription pools with automated health probing and failover.
 - **Per-Account TeleBox Isolation**: Dedicated process, working directory, encrypted session, and stdin/stdout JSON IPC control directly from each account card without SQLite session lock contention.
 - **Chat Center & 777000 Inbox**: Unified sidebar entry featuring account switching and a zero-config 777000 verification-code reader; optional full chat supports searching dialogs, sending/editing/deleting messages, and media transfers up to 20 MB.
 - **Midnight Combined Report & Private Bot Entry**: Daily `00:00` health refresh, automatic recovery probing, and one consolidated notification combining account/777000 status with Xray node metrics, plus `/me`, `/code`, and WebApp panel access.
@@ -105,6 +106,7 @@ See [Device & WebApp reference](docs/reference/device-management.md) for deploym
 <a id="guides"></a>
 ## 📚 Guides
 
+- **[v2.7.0 release notes](docs/releases/v2.7.0.md)** — Relaxed subscription import, HTTP/SOCKS/Hysteria2, manual proxy pool, direct mode, and per-account route overrides (Chinese).
 - **[v2.6.0 release notes](docs/releases/v2.6.0.md)** — UI cards redesign, security hardening, and dead code cleanup.
 - **[v2.5.1 release notes](docs/releases/v2.5.1.md)** — Midnight combined report, Bot Web entry, and version checks (Chinese).
 - **[v2.5.0 release guide](docs/releases/v2.5.0.md)** — Subscription routing, timing rules, and login migration (Chinese).

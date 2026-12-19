@@ -1707,6 +1707,16 @@ summary,
   color: #0f766e;
 }
 
+.account-ip-route.is-manual {
+  background: rgb(79 70 229 / 0.12);
+  color: #4338ca;
+}
+
+.account-ip-route.is-custom {
+  background: rgb(147 51 234 / 0.12);
+  color: #7e22ce;
+}
+
 .dark .account-ip-route.is-fallback {
   background: rgb(245 158 11 / 0.18);
   color: #fcd34d;
@@ -1715,6 +1725,16 @@ summary,
 .dark .account-ip-route.is-direct {
   background: rgb(20 184 166 / 0.18);
   color: #5eead4;
+}
+
+.dark .account-ip-route.is-manual {
+  background: rgb(129 140 248 / 0.2);
+  color: #c7d2fe;
+}
+
+.dark .account-ip-route.is-custom {
+  background: rgb(192 132 252 / 0.2);
+  color: #e9d5ff;
 }
 
 .account-ip-shared {

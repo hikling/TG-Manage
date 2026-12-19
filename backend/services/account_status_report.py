@@ -211,6 +211,7 @@ def report_chunks(
             notes.append("账户正常")
         route_label = {
             "primary": "主订阅", "fallback": "兜底订阅",
+            "manual": "手动代理", "custom": "专属代理",
             "direct": "直出", "setup_required": "待配置订阅",
         }.get(result.get("route_mode"), "路由待确认")
         notes.append(route_label)
@@ -294,6 +295,11 @@ def subscription_report_text(
         lines.append(
             f"{label}（{state}）：可用 {usable} · 不可用/不支持 {unavailable}"
         )
+    manual = settings.get("manual") or {}
+    if manual.get("configured"):
+        usable = max(0, int(manual.get("usable_count") or 0))
+        unavailable = max(0, int(manual.get("unsupported_count") or 0))
+        lines.append(f"手动代理（已配置）：可用 {usable} · 不可用/不支持 {unavailable}")
     return "\n".join(lines)
 
 

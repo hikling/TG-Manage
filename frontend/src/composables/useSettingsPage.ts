@@ -86,7 +86,15 @@ export function useSettingsPage() {
   const memoryStats = ref<MemoryStatsResponse | null>(null)
   const subscriptions = ref<ProxySubscriptionSettings | null>(null)
   const subscriptionDraft = ref<SubscriptionDraft>({
-    primaryUrl: '', fallbackUrl: '', clearPrimary: false, clearFallback: false, latencyThresholdMs: 800,
+    primaryUrl: '',
+    fallbackUrl: '',
+    clearPrimary: false,
+    clearFallback: false,
+    manualProxies: '',
+    clearManual: false,
+    directMode: false,
+    manualAllowShared: true,
+    latencyThresholdMs: 800,
   })
   const subscriptionBaseline = ref<string | null>(null)
   const subscriptionError = ref('')
@@ -196,9 +204,16 @@ export function useSettingsPage() {
 
   const applySubscriptionSettings = (value: ProxySubscriptionSettings) => {
     subscriptions.value = value
-    // URLs never come back from GET/PUT; an empty input always means "keep".
+    // URLs & manual proxy lists never come back from GET/PUT; empty input always means "keep".
     subscriptionDraft.value = {
-      primaryUrl: '', fallbackUrl: '', clearPrimary: false, clearFallback: false,
+      primaryUrl: '',
+      fallbackUrl: '',
+      clearPrimary: false,
+      clearFallback: false,
+      manualProxies: '',
+      clearManual: false,
+      directMode: Boolean(value.direct_mode ?? false),
+      manualAllowShared: value.manual_allow_shared ?? true,
       latencyThresholdMs: value.latency_threshold_ms,
     }
     subscriptionBaseline.value = subscriptionSnapshot()
@@ -240,6 +255,14 @@ export function useSettingsPage() {
     else if (draft.primaryUrl.trim()) update.primary_url = draft.primaryUrl.trim()
     if (draft.clearFallback) update.fallback_url = null
     else if (draft.fallbackUrl.trim()) update.fallback_url = draft.fallbackUrl.trim()
+    if (draft.clearManual) update.manual_proxies = null
+    else if ((draft.manualProxies || '').trim()) update.manual_proxies = (draft.manualProxies || '').trim()
+    if (Boolean(draft.directMode) !== Boolean(subscriptions.value.direct_mode ?? false)) {
+      update.direct_mode = Boolean(draft.directMode)
+    }
+    if ((draft.manualAllowShared ?? true) !== (subscriptions.value.manual_allow_shared ?? true)) {
+      update.manual_allow_shared = draft.manualAllowShared ?? true
+    }
     if (draft.latencyThresholdMs !== subscriptions.value.latency_threshold_ms) {
       if (typeof draft.latencyThresholdMs !== 'number' || !Number.isInteger(draft.latencyThresholdMs)) {
         subscriptionError.value = t('settings.subscriptions.invalidThreshold')

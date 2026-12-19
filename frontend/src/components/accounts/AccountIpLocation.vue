@@ -9,7 +9,7 @@ const { t, locale } = useI18n()
 
 const source = computed(() => {
   const mode = props.account.route_mode
-  return mode === 'primary' || mode === 'fallback' || mode === 'direct' || mode === 'setup_required'
+  return mode === 'primary' || mode === 'fallback' || mode === 'manual' || mode === 'custom' || mode === 'direct' || mode === 'setup_required'
     ? t(`accounts.ipLocation.sources.${mode}`)
     : t('accounts.ipLocation.sources.unknown')
 })
@@ -17,6 +17,8 @@ const sourceTone = computed(() => {
   const mode = props.account.route_mode
   if (mode === 'primary') return 'is-primary'
   if (mode === 'fallback') return 'is-fallback'
+  if (mode === 'manual') return 'is-manual'
+  if (mode === 'custom') return 'is-custom'
   if (mode === 'direct') return 'is-direct'
   return 'is-muted'
 })

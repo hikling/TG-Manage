@@ -85,13 +85,21 @@ class SubscriptionSourceStatus(BaseModel):
 class ProxySubscriptionsResponse(BaseModel):
     primary: SubscriptionSourceStatus = Field(default_factory=SubscriptionSourceStatus)
     fallback: SubscriptionSourceStatus = Field(default_factory=SubscriptionSourceStatus)
+    manual: SubscriptionSourceStatus = Field(default_factory=SubscriptionSourceStatus)
+    direct_mode: bool = False
+    manual_allow_shared: bool = True
     latency_threshold_ms: int = 800
-    route_mode: Literal["primary", "fallback", "direct", "setup_required", "mixed"] = "setup_required"
+    route_mode: Literal[
+        "primary", "fallback", "manual", "custom", "direct", "setup_required", "mixed"
+    ] = "setup_required"
 
 
 class ProxySubscriptionsUpdate(BaseModel):
     primary_url: Optional[str] = None
     fallback_url: Optional[str] = None
+    manual_proxies: Optional[str] = None
+    direct_mode: Optional[bool] = None
+    manual_allow_shared: Optional[bool] = None
     latency_threshold_ms: Optional[int] = Field(default=None, ge=100, le=10000)
 
 
@@ -107,11 +115,14 @@ async def put_proxy_subscriptions(
     request: ProxySubscriptionsUpdate, current_user: User = Depends(get_current_user),
 ):
     from backend.services.account_routes import get_route_service
+    from backend.services.subscription_import import SubscriptionError
 
     fields_set = getattr(request, "model_fields_set", None) or getattr(request, "__fields_set__", set())
     changes = {name: getattr(request, name) for name in fields_set}
     try:
         await get_route_service().update_subscription_settings(changes)
+    except SubscriptionError as exc:
+        raise HTTPException(status_code=400, detail=str(exc) or "INVALID_SUBSCRIPTION_SETTINGS") from None
     except ValueError:
         raise HTTPException(status_code=400, detail="INVALID_SUBSCRIPTION_SETTINGS") from None
     except Exception as exc:
