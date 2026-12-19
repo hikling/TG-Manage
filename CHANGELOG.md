@@ -2,6 +2,14 @@
 
 > 从 CLAUDE.md 拆分的变更记录，保持 CLAUDE.md 精简。
 
+## v2.7.0（2026-12-19）
+
+- 订阅导入与协议解析全面放开：支持 `http://` / `https://`、任意端口（`1–65535`）、Basic Auth、内网/本机订阅地址、自签 TLS 自动兼容、`gzip`/`deflate` 压缩响应与 4 MiB / 256 节点上限；放开 VLESS Encryption、Shadowsocks `chacha20-ietf-poly1305` / `xchacha20-*` / `none` / `plain`、VMess 旧 `aid`、Clash 完整配置识别与 Trojan 默认 TLS、`allowInsecure`、`xhttp`/`httpupgrade`/`h2` 传输，新增 Hysteria2、HTTP/HTTPS、SOCKS4/SOCKS5 与 `tg://socks` 支持。
+- 新增更直接的代理方式：系统设置新增「手动代理 / 节点」多行直填框（支持 URI、极简 `host:port` / `host:port:user:pass` / `user:pass@host:port`、节点链接、Clash YAML 与 Base64）与「允许多个账号共享手动代理」开关（默认开启，单条本机 HTTP/SOCKS5 即可服务全部账号，并兼容 TeleBox）；新增一键「全局直连模式」解除未配置订阅时的拦截。
+- 单账号独立路由覆盖与安全兜底：编辑账号弹窗新增「跟随全局 / 强制直连 / 专属代理」配置，专属代理支持凭据脱敏预览、账号重命名/删除同步迁移，端点不可用时返回 `CUSTOM_PROXY_UNAVAILABLE` 且绝不静默回落直连；订阅设置接口细化中英文错误码提示，卡片与零点日报补充手动/专属代理展示。
+
+详情见 [v2.7.0 更新说明](docs/releases/v2.7.0.md)。
+
 ## v2.6.0（2026-11-26）
 
 - UI 重构与视觉定制：账号管理采用 20 套循环多段炫丽渐变卡牌式布局，支持更大头像与线上下名称/备注分隔，精简卡片 IP 定位行并在底部直接提供 TeleBox 启停按钮及卡内 2FA 密码输入；聊天中心统一收敛到左侧栏并内置 777000 验证码收件箱；自定义外观新增仪表盘封面高度滑块与持久化保存。

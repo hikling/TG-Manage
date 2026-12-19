@@ -857,6 +857,28 @@ async def update_account(
         from backend.utils.tg_session import set_account_profile
 
         actual_account_name = str(current_account.get("name") or account_name).strip()
+        fields_set = getattr(request, "model_fields_set", None) or getattr(request, "__fields_set__", set())
+        has_route_override = "route_override_mode" in fields_set or "custom_proxy" in fields_set
+        override_mode: str | None = None
+        if has_route_override:
+            from backend.services.account_routes import get_route_service
+            from backend.services.subscription_import import (
+                SubscriptionError,
+                parse_single_proxy_entry,
+            )
+
+            override_mode = request.route_override_mode
+            if override_mode is None:
+                override_mode = "proxy" if (request.custom_proxy or "").strip() else "auto"
+            if override_mode == "proxy":
+                cleaned_proxy = str(request.custom_proxy or "").strip() if "custom_proxy" in fields_set else ""
+                if cleaned_proxy:
+                    parse_single_proxy_entry(cleaned_proxy)
+                else:
+                    existing_status = get_route_service().account_route_status(actual_account_name)
+                    if not existing_status.get("custom_proxy_configured"):
+                        raise SubscriptionError("INVALID_ACCOUNT_PROXY")
+
         target_account_name, renamed = resolve_account_rename_target(
             actual_account_name,
             request.new_account_name,
@@ -903,6 +925,15 @@ async def update_account(
             remark=request.remark,
             tags=request.tags,
         )
+
+        if has_route_override and override_mode is not None:
+            from backend.services.account_routes import get_route_service
+
+            await get_route_service().set_account_override(
+                target_account_name,
+                mode=override_mode,
+                proxy=request.custom_proxy if "custom_proxy" in fields_set else None,
+            )
 
         updated = find_account_by_name(
             service.list_accounts(force_refresh=True),

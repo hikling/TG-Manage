@@ -75,28 +75,111 @@ class SubscriptionImportTests(unittest.TestCase):
         self.assertNotIn("secret", clash.nodes[0].label)
 
     def test_yaml_alias_and_oversize_are_rejected(self):
+        from backend.services.subscription_import import MAX_DOCUMENT_BYTES
+
         with self.assertRaises(SubscriptionError):
             parse_subscription(b"proxies: &p []\ncopy: *p", "primary")
         with self.assertRaises(SubscriptionError):
-            parse_subscription(b"x" * (1024 * 1024 + 1), "primary")
+            parse_subscription(b"x" * (MAX_DOCUMENT_BYTES + 1), "primary")
 
-    def test_private_nat64_and_internal_node_hosts_are_rejected(self):
-        import ipaddress
-        from backend.services.subscription_import import _is_public_ip
+    def test_local_lan_hosts_and_relaxed_protocols_and_encryption_are_supported(self):
+        from backend.services.subscription_import import (
+            parse_direct_proxies,
+            parse_single_proxy_entry,
+            validate_subscription_url,
+        )
 
-        self.assertFalse(_is_public_ip(ipaddress.ip_address("64:ff9b::127.0.0.1")))
-        self.assertFalse(_is_public_ip(ipaddress.ip_address("::ffff:10.0.0.1")))
-        self.assertTrue(_is_public_ip(ipaddress.ip_address("93.184.215.14")))
+        # HTTP, custom ports, Basic Auth, and local/LAN subscription URLs are allowed.
+        self.assertEqual(
+            validate_subscription_url("http://127.0.0.1:25500/sub?target=clash"),
+            "http://127.0.0.1:25500/sub?target=clash",
+        )
+        self.assertEqual(
+            validate_subscription_url("https://user:pass@192.168.1.2:8443/sub"),
+            "https://user:pass@192.168.1.2:8443/sub",
+        )
+        with self.assertRaisesRegex(SubscriptionError, "SUBSCRIPTION_URL_INVALID"):
+            validate_subscription_url("file:///etc/passwd")
 
+        # Local / LAN / internal node hosts, VLESS Encryption, SS chacha20-ietf-poly1305,
+        # VMess legacy aid, allowInsecure, Hysteria2, HTTP/HTTPS/SOCKS5/SOCKS4/tg://socks all parse.
+        vmess_json = base64.b64encode(
+            b'{"v":"2","add":"192.168.1.8","port":"10086","id":"11111111-1111-1111-1111-111111111111","aid":"64","scy":"aes-128-gcm","net":"ws","path":"/ws","tls":"tls","allowInsecure":true}'
+        ).decode()
+        ss_auth = base64.b64encode(b"chacha20-ietf-poly1305:my-secret").decode()
         payload = "\n".join([
-            "trojan://secret@127.0.0.1:443?security=tls",
-            "trojan://secret@[64:ff9b::10.0.0.1]:443?security=tls",
-            "trojan://secret@redis.internal:443?security=tls",
-            "trojan://secret@localhost.:443?security=tls",
+            "# comment header must not trigger empty YAML branch",
+            "vless://00000000-0000-0000-0000-000000000001@127.0.0.1:8443?encryption=mlkem768x25519plus.native.0rtt.abc&security=none&type=xhttp&path=/xh",
+            f"ss://{ss_auth}@redis.internal:8388#ss-ietf",
+            f"vmess://{vmess_json}",
+            "trojan://secret@localhost:443?security=tls&allowInsecure=1",
+            "hy2://hy2pass@example.org:8443?sni=example.org&insecure=1",
+            "http://alice:pwd@127.0.0.1:7890",
+            "https://alice:pwd@proxy.example.org:8443?insecure=1",
+            "socks5://user:pass@192.168.1.2:1080",
+            "socks4://127.0.0.1:1081",
+            "tg://socks?server=127.0.0.1&port=1082&user=u&pass=p",
         ]).encode("utf-8")
         imported = parse_subscription(payload, "primary")
-        self.assertEqual(len(imported.nodes), 0)
-        self.assertEqual(imported.unsupported_count, 4)
+        self.assertEqual(imported.unsupported_count, 0)
+        self.assertEqual(len(imported.nodes), 10)
+        by_proto = [n.outbound.get("protocol") or (n.direct_proxy or {}).get("scheme") for n in imported.nodes]
+        self.assertEqual(
+            by_proto,
+            ["vless", "shadowsocks", "vmess", "trojan", "hysteria", "http", "http", "socks", "socks4", "socks"],
+        )
+        self.assertEqual(
+            imported.nodes[0].outbound["settings"]["vnext"][0]["users"][0]["encryption"],
+            "mlkem768x25519plus.native.0rtt.abc",
+        )
+        self.assertTrue(imported.nodes[2].outbound["streamSettings"]["tlsSettings"]["allowInsecure"])
+        self.assertTrue(imported.nodes[3].outbound["streamSettings"]["tlsSettings"]["allowInsecure"])
+        self.assertEqual(imported.nodes[8].outbound, {})
+        self.assertEqual(imported.nodes[8].direct_proxy["scheme"], "socks4")
+
+        # Standard Clash YAML starting with port:/mixed-port: and Trojan omitting tls: true.
+        clash_doc = (
+            "mixed-port: 7890\n"
+            "allow-lan: true\n"
+            "proxies:\n"
+            "  - name: tr-default-tls\n"
+            "    type: trojan\n"
+            "    server: example.org\n"
+            "    port: 443\n"
+            "    password: secret\n"
+            "    skip-cert-verify: true\n"
+            "  - name: ss-ietf\n"
+            "    type: ss\n"
+            "    server: example.com\n"
+            "    port: 8388\n"
+            "    cipher: CHACHA20-IETF-POLY1305\n"
+            "    password: pwd\n"
+            "  - name: local-http\n"
+            "    type: http\n"
+            "    server: 127.0.0.1\n"
+            "    port: 7890\n"
+            "  - name: local-socks\n"
+            "    type: socks5\n"
+            "    server: 127.0.0.1\n"
+            "    port: 7891\n"
+        ).encode("utf-8")
+        clash = parse_subscription(clash_doc, "fallback")
+        self.assertEqual(len(clash.nodes), 4)
+        self.assertEqual(clash.nodes[0].outbound["streamSettings"]["security"], "tls")
+        self.assertTrue(clash.nodes[0].outbound["streamSettings"]["tlsSettings"]["allowInsecure"])
+        self.assertEqual(clash.nodes[1].outbound["settings"]["servers"][0]["method"], "chacha20-ietf-poly1305")
+        self.assertEqual(clash.nodes[2].outbound["protocol"], "http")
+        self.assertEqual(clash.nodes[3].outbound["protocol"], "socks")
+
+        # Manual direct shorthand parsing + credential-free single proxy preview.
+        manual = parse_direct_proxies("127.0.0.1:7890\n10.0.0.2:1080:alice:secret\n[::1]:1080")
+        self.assertEqual(len(manual.nodes), 3)
+        self.assertEqual(manual.nodes[1].direct_proxy["username"], "alice")
+        self.assertEqual(manual.nodes[1].direct_proxy["password"], "secret")
+        node, preview = parse_single_proxy_entry("http://alice:supersecret@127.0.0.1:7890")
+        self.assertEqual(node.outbound["protocol"], "http")
+        self.assertEqual(preview, "http://***@127.0.0.1:7890")
+        self.assertNotIn("supersecret", preview)
 
     def test_xray_config_has_no_default_direct_exit(self):
         node = parse_subscription(b"trojan://secret@example.org:443?security=tls", "primary").nodes[0]
@@ -104,6 +187,17 @@ class SubscriptionImportTests(unittest.TestCase):
         self.assertEqual(config["inbounds"][0]["listen"], "127.0.0.1")
         self.assertEqual(config["outbounds"][0]["protocol"], "blackhole")
         self.assertEqual(config["routing"]["rules"][0]["outboundTag"], "node-0")
+
+    def test_web_and_subscription_urls_are_not_misparsed_as_http_proxies(self):
+        html_or_links = (
+            "https://panel.example.com/api/v1/client/subscribe?token=abc\n"
+            "https://example.com\n"
+            "http://example.com/login\n"
+            "<a href=\"https://example.com:443\">click</a>\n"
+        ).encode("utf-8")
+        imported = parse_subscription(html_or_links, "primary")
+        self.assertEqual(len(imported.nodes), 0)
+        self.assertEqual(imported.unsupported_count, 4)
 
 
 class AccountRouteTests(unittest.IsolatedAsyncioTestCase):
@@ -645,10 +739,120 @@ class AccountRouteTests(unittest.IsolatedAsyncioTestCase):
         self.service._record_sample(key, 90)
         self.assertIs(self.service._state["health"][key]["healthy"], True)
 
-    async def test_redirect_cannot_pivot_to_private_address(self):
-        with patch("backend.services.subscription_import._validate_public_url", side_effect=[[(2, "93.184.215.14")], SubscriptionError("SUBSCRIPTION_URL_FORBIDDEN")]), patch("backend.services.subscription_import._request_https", return_value=(302, {"location": "https://127.0.0.1/private"}, b"")):
-            with self.assertRaisesRegex(SubscriptionError, "SUBSCRIPTION_URL_FORBIDDEN"):
-                await fetch_subscription("https://example.org/sub?token=hidden")
+    async def test_redirect_rejects_non_http_scheme_and_allows_http_custom_port(self):
+        with patch(
+            "backend.services.subscription_import._request_url",
+            return_value=(302, {"location": "file:///etc/passwd"}, b""),
+        ):
+            with self.assertRaisesRegex(SubscriptionError, "SUBSCRIPTION_URL_INVALID"):
+                await fetch_subscription("http://127.0.0.1:25500/sub?token=hidden")
+
+        with patch(
+            "backend.services.subscription_import._request_url",
+            side_effect=[
+                (302, {"location": "http://192.168.1.5:8080/final"}, b""),
+                (200, {}, b"socks5://127.0.0.1:7890"),
+            ],
+        ):
+            body = await fetch_subscription("https://example.org:8443/sub")
+            self.assertEqual(body, b"socks5://127.0.0.1:7890")
+
+    async def test_direct_mode_unblocks_setup_required_and_routes_direct(self):
+        self.service._secret["ever_configured"] = False
+        self.service._state["assignments"].clear()
+        with self.assertRaises(RouteSetupRequired):
+            self.service.resolve_account_route("one")
+
+        projection = await self.service.update_subscription_settings({"direct_mode": True})
+        self.assertTrue(projection["direct_mode"])
+        self.assertEqual(projection["route_mode"], "direct")
+        self.assertIsNone(self.service.resolve_account_route("one"))
+        self.assertEqual(self.service.account_route_status("one")["route_mode"], "direct")
+
+    async def test_manual_single_http_or_socks_proxy_shares_across_accounts_when_enabled(self):
+        self.service._secret["nodes"] = {"manual": [], "primary": [], "fallback": []}
+        self.service._state["assignments"].clear()
+        self.runtime.ports.clear()
+
+        with patch("backend.services.account_routes._probe_socks_port", return_value=50):
+            projection = await self.service.update_subscription_settings({
+                "manual_proxies": "http://user:pwd@127.0.0.1:7890",
+                "manual_allow_shared": True,
+            })
+
+        self.assertTrue(projection["manual"]["configured"])
+        self.assertEqual(projection["manual"]["imported_count"], 1)
+        self.assertEqual(projection["manual"]["usable_count"], 1)
+        self.assertEqual(self.service.account_route_status("one")["route_mode"], "manual")
+        self.assertEqual(self.service.account_route_status("two")["route_mode"], "manual")
+        self.assertTrue(self.service.account_route_status("one")["shared_node"])
+        self.assertEqual(
+            self.service.resolve_account_route("one")["port"],
+            self.service.resolve_account_route("two")["port"],
+        )
+
+        # Disabling sharing keeps 1 account on manual and falls the other back to direct.
+        await self.service.update_subscription_settings({"manual_allow_shared": False})
+        modes = sorted([
+            self.service.account_route_status("one")["route_mode"],
+            self.service.account_route_status("two")["route_mode"],
+        ])
+        self.assertEqual(modes, ["direct", "manual"])
+
+    async def test_per_account_override_supports_custom_proxy_direct_rename_and_protection(self):
+        self.service._secret["ever_configured"] = False
+        self.service._state["assignments"].clear()
+        self.runtime.ports.clear()
+
+        # Per-account forced direct works even without global setup.
+        status_direct = await self.service.set_account_override("one", mode="direct")
+        self.assertEqual(status_direct["route_mode"], "direct")
+        self.assertEqual(status_direct["custom_route_mode"], "direct")
+        self.assertIsNone(self.service.resolve_account_route("one"))
+
+        # Per-account custom HTTP proxy goes through Xray local SOCKS5 (works for TeleBox too)
+        # and masks credentials in preview.
+        with patch("backend.services.account_routes._probe_socks_port", return_value=40):
+            status_proxy = await self.service.set_account_override(
+                "one", mode="proxy", proxy="http://alice:topsecret@127.0.0.1:7890"
+            )
+        self.assertEqual(status_proxy["route_mode"], "custom")
+        self.assertEqual(status_proxy["custom_route_mode"], "proxy")
+        self.assertTrue(status_proxy["custom_proxy_configured"])
+        self.assertEqual(status_proxy["custom_proxy_preview"], "http://***@127.0.0.1:7890")
+        self.assertNotIn("topsecret", repr(status_proxy))
+        resolved = self.service.resolve_account_route("one")
+        self.assertEqual(resolved["scheme"], "socks5")
+        self.assertEqual(resolved["hostname"], "127.0.0.1")
+
+        # Midnight alternate-node switching never overrides a user-pinned account.
+        self.assertFalse(await self.service.switch_account_to_alternate_node("one"))
+
+        # SOCKS4 direct proxy bypasses Xray and resolves directly as socks4.
+        with patch("backend.services.account_routes._probe_direct_proxy", return_value=35):
+            status_s4 = await self.service.set_account_override("one", mode="proxy", proxy="socks4://127.0.0.1:1081")
+        self.assertEqual(status_s4["custom_proxy_preview"], "socks4://127.0.0.1:1081")
+        self.assertEqual(
+            self.service.resolve_account_route("one"),
+            {"scheme": "socks4", "hostname": "127.0.0.1", "port": 1081},
+        )
+
+        # Rename preserves override, delete removes it.
+        self.service.rename_account_route("one", "one_renamed")
+        self.assertEqual(self.service.account_route_status("one_renamed")["custom_route_mode"], "proxy")
+        self.service.delete_account_route("one_renamed")
+        self.assertEqual(self.service.account_route_status("one_renamed")["custom_route_mode"], "auto")
+
+        # Xray-only custom proxy without an active Xray port must not silently fall back to direct.
+        from backend.services.account_routes import CustomProxyUnavailable
+
+        with patch("backend.services.account_routes._probe_socks_port", return_value=40):
+            await self.service.set_account_override(
+                "one", mode="proxy", proxy="trojan://secret@example.org:443?security=tls"
+            )
+        self.runtime.ports.clear()
+        with self.assertRaises(CustomProxyUnavailable):
+            self.service.resolve_account_route("one")
 
 
 class XrayRuntimeTests(unittest.IsolatedAsyncioTestCase):

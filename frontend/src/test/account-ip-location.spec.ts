@@ -60,4 +60,21 @@ describe('account IP location', () => {
     expect(wrapper.find('.account-tile-status').classes()).toContain('account-tile-status--error')
     expect(wrapper.find('.account-ip-address').text()).toBe('203.0.113.12')
   })
+
+  it('renders manual and custom per-account proxy badges in both locales', async () => {
+    const wrapper = mount(AccountIpLocation, {
+      props: { account: account({ route_mode: 'manual' }) },
+      global: { plugins: [i18n] },
+    })
+    expect(wrapper.find('.account-ip-route').classes()).toContain('is-manual')
+    expect(wrapper.text()).toContain('手动代理')
+    await wrapper.setProps({ account: account({ route_mode: 'custom' }) })
+    expect(wrapper.find('.account-ip-route').classes()).toContain('is-custom')
+    expect(wrapper.text()).toContain('专属代理')
+    i18n.global.locale.value = 'en-US'
+    await nextTick()
+    expect(wrapper.text()).toContain('Custom proxy')
+    await wrapper.setProps({ account: account({ route_mode: 'manual' }) })
+    expect(wrapper.text()).toContain('Manual proxy')
+  })
 })

@@ -102,7 +102,7 @@ class AccountInfo(BaseModel):
     size: int
     remark: Optional[str] = None
     status: str = "connected"
-    route_mode: Literal["primary", "fallback", "direct", "setup_required"] = "setup_required"
+    route_mode: Literal["primary", "fallback", "manual", "custom", "direct", "setup_required"] = "setup_required"
     route_status: str = "pending"
     node_label: Optional[str] = None
     latency_ms: Optional[int] = None
@@ -113,6 +113,9 @@ class AccountInfo(BaseModel):
     exit_checked_at: Optional[str] = None
     exit_lookup_status: Literal["pending", "verified", "failed"] = "pending"
     shared_node: bool = False
+    custom_route_mode: Literal["auto", "direct", "proxy"] = "auto"
+    custom_proxy_configured: bool = False
+    custom_proxy_preview: Optional[str] = None
     status_message: Optional[str] = None
     status_code: Optional[str] = None
     status_checked_at: Optional[str] = None
@@ -179,10 +182,12 @@ class DeleteAccountResponse(BaseModel):
 
 class AccountUpdateRequest(BaseModel):
     new_account_name: Optional[str] = None
-    """更新账号备注和标签"""
+    """更新账号备注、标签与单账号路由覆盖"""
 
     remark: Optional[str] = None
     tags: Optional[list[str]] = None
+    route_override_mode: Optional[Literal["auto", "direct", "proxy"]] = None
+    custom_proxy: Optional[str] = None
 
     class Config:
         extra = "forbid"
@@ -222,7 +227,7 @@ class AccountStatusItem(BaseModel):
     message: str = ""
     code: Optional[str] = None
     checked_at: Optional[str] = None
-    route_mode: Literal["primary", "fallback", "direct", "setup_required"] = "setup_required"
+    route_mode: Literal["primary", "fallback", "manual", "custom", "direct", "setup_required"] = "setup_required"
     route_status: str = "pending"
     node_label: Optional[str] = None
     latency_ms: Optional[int] = None
@@ -233,6 +238,9 @@ class AccountStatusItem(BaseModel):
     exit_checked_at: Optional[str] = None
     exit_lookup_status: Literal["pending", "verified", "failed"] = "pending"
     shared_node: bool = False
+    custom_route_mode: Literal["auto", "direct", "proxy"] = "auto"
+    custom_proxy_configured: bool = False
+    custom_proxy_preview: Optional[str] = None
     needs_relogin: bool = False
     user_id: Optional[int] = None
     avatar_refreshed: bool = False

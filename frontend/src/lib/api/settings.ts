@@ -101,13 +101,19 @@ export interface SubscriptionSourceStatus {
 export interface ProxySubscriptionSettings {
   primary: SubscriptionSourceStatus;
   fallback: SubscriptionSourceStatus;
+  manual?: SubscriptionSourceStatus;
+  direct_mode?: boolean;
+  manual_allow_shared?: boolean;
   latency_threshold_ms: number;
-  route_mode: 'primary' | 'fallback' | 'direct' | 'setup_required' | string;
+  route_mode: 'primary' | 'fallback' | 'manual' | 'custom' | 'direct' | 'setup_required' | 'mixed' | string;
 }
 
 export interface ProxySubscriptionUpdate {
   primary_url?: string | null;
   fallback_url?: string | null;
+  manual_proxies?: string | null;
+  direct_mode?: boolean;
+  manual_allow_shared?: boolean;
   latency_threshold_ms?: number;
 }
 

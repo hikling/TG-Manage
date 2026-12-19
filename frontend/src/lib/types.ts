@@ -56,6 +56,20 @@ const API_ERROR_CODE_MESSAGES: Record<string, string> = {
   API_CREDENTIALS_REQUIRED: 'api_id and api_hash are required',
   API_ID_INVALID: 'api_id must be a positive integer',
   DATA_DIR_NOT_WRITABLE: 'Data directory is not writable',
+  INVALID_SUBSCRIPTION_SETTINGS: 'Invalid proxy or subscription settings',
+  SUBSCRIPTION_URL_INVALID: 'Invalid subscription URL. Use an http:// or https:// URL.',
+  SUBSCRIPTION_DNS_FAILED: 'Could not resolve subscription host',
+  SUBSCRIPTION_FETCH_FAILED: 'Failed to download subscription content',
+  SUBSCRIPTION_EMPTY: 'Subscription content is empty',
+  SUBSCRIPTION_FORMAT_INVALID: 'Unsupported subscription format',
+  SUBSCRIPTION_TOO_LARGE: 'Subscription content exceeds size limit',
+  SUBSCRIPTION_NO_SUPPORTED_NODES: 'No supported proxy nodes were found in this subscription',
+  SUBSCRIPTION_REDIRECT_INVALID: 'Invalid subscription redirect target',
+  SUBSCRIPTION_REDIRECT_LIMIT: 'Too many subscription redirects',
+  MANUAL_PROXY_NO_SUPPORTED_NODES: 'No valid proxy or node entries found. Check the format.',
+  LATENCY_THRESHOLD_INVALID: 'Latency threshold must be between 100 and 10000 ms',
+  XRAY_CANDIDATE_FAILED: 'New proxy configuration failed validation; previous nodes kept',
+  CUSTOM_PROXY_UNAVAILABLE: 'Custom proxy for this account is not ready; check Xray or proxy settings',
 }
 
 

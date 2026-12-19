@@ -84,7 +84,7 @@ export interface AccountInfo {
   exists: boolean;
   size: number;
   remark?: string | null;
-  route_mode?: 'primary' | 'fallback' | 'direct' | 'setup_required' | null;
+  route_mode?: 'primary' | 'fallback' | 'manual' | 'custom' | 'direct' | 'setup_required' | null;
   route_status?: string | null;
   node_label?: string | null;
   latency_ms?: number | null;
@@ -95,6 +95,9 @@ export interface AccountInfo {
   exit_checked_at?: string | null;
   exit_lookup_status?: 'pending' | 'verified' | 'failed';
   shared_node?: boolean;
+  custom_route_mode?: 'auto' | 'direct' | 'proxy' | null;
+  custom_proxy_configured?: boolean;
+  custom_proxy_preview?: string | null;
   status?: "connected" | "invalid" | "checking" | "error" | string;
   status_message?: string | null;
   status_code?: string | null;
@@ -308,6 +311,8 @@ export const updateAccount = (
     new_account_name?: string | null;
     remark?: string | null;
     tags?: string[];
+    route_override_mode?: 'auto' | 'direct' | 'proxy';
+    custom_proxy?: string | null;
   }
 ) =>
   request<{ success: boolean; message: string; account?: AccountInfo | null }>(`/accounts/${encodeURIComponent(accountName)}`, {
